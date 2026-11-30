@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>학교 화재대피훈련 3D 시뮬레이터</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D Canvas Container -->
+  <div id="canvas-container"></div>
+
+  <!-- Smoke / Heat Screen Overlay -->
+  <div id="smoke-overlay"></div>
+  <div id="heat-overlay"></div>
+  <div id="crouch-vignette"></div>
+
+  <!-- Handkerchief Visual Indicator (bottom-left/center overlay when active) -->
+  <div id="handkerchief-overlay" class="hidden">
+    <div class="towel-badge">
+      <span class="towel-icon">🧻</span>
+      <span>젖은 손수건으로 코·입 가림</span>
+    </div>
+  </div>
+
+  <!-- Start / Mode Selection Overlay -->
+  <div id="start-screen" class="modal-backdrop">
+    <div class="start-card">
+      <div class="badge-row">
+        <span class="pill pill-red">🔥 3D 안전 교육 시뮬레이션</span>
+        <span class="pill pill-blue">초·중·고 화재대피훈련</span>
+      </div>
+      <h1>학교 화재대피훈련 3D</h1>
+      <p class="subtitle">
+        2층 교실에서 화재가 발생했습니다! 연기 속에서는 <strong>자세를 낮추고</strong>,
+        <strong>코와 입을 가린 채</strong> 비상구 유도등을 따라 <strong>계단</strong>을 통해
+        운동장 대피 집결지까지 안전하게 탈출하세요.
+      </p>
+
+      <div class="rules-grid">
+        <div class="rule-item">
+          <span class="rule-icon">🙇</span>
+          <div>
+            <strong>낮은 자세 유지 (C 키)</strong>
+            <p>연기는 위로 올라갑니다. 몸을 숙여 깨끗한 공기를 마시세요.</p>
+          </div>
+        </div>
+        <div class="rule-item">
+          <span class="rule-icon">😷</span>
+          <div>
+            <strong>코·입 가리기 (M / Q)</strong>
+            <p>손수건이나 옷소매로 코와 입을 막아 유독가스 흡입을 줄이세요.</p>
+          </div>
+        </div>
+        <div class="rule-item">
+          <span class="rule-icon">🚫</span>
+          <div>
+            <strong>엘리베이터 탑승 금지</strong>
+            <p>정전 및 연통 효과로 질식 위험이 있으니 반드시 계단을 이용하세요.</p>
+          </div>
+        </div>
+        <div class="rule-item">
+          <span class="rule-icon">🏃</span>
+          <div>
+            <strong>계단 질서 보행</strong>
+            <p>계단에서는 뛰지 말고 난간을 잡으며 침착하게 내려가세요.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="mode-selector">
+        <button class="mode-btn selected" data-mode="practice">
+          <span class="mode-title">📘 기본 훈련 모드</span>
+          <span class="mode-desc">대피 안내 화살표 &amp; 실시간 안전 가이드 제공</span>
+        </button>
+        <button class="mode-btn" data-mode="realistic">
+          <span class="mode-title">🚨 실전 대피 모드</span>
+          <span class="mode-desc">안내 화살표 없음 · 짙은 연기 · 엄격한 안전 평가</span>
+        </button>
+      </div>
+
+      <div class="controls-preview">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동</span>
+        <span><kbd>마우스</kbd> 시점 회전 (클릭 또는 드래그)</span>
+        <span><kbd>C</kbd> 낮은 자세</span>
+        <span><kbd>M</kbd> 손수건 가리기</span>
+        <span><kbd>E</kbd> 문 열기·상호작용</span>
+        <span><kbd>Shift</kbd> 달리기</span>
+      </div>
+
+      <button id="btn-start" class="primary-btn">훈련 시작하기 🚨</button>
+    </div>
+  </div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <!-- Top Left: Evacuation Checklist -->
+    <div class="hud-panel checklist-panel">
+      <div class="panel-header">
+        <span>📋 대피 행동 요령</span>
+        <span id="floor-badge" class="floor-badge">2층 교실</span>
+      </div>
+      <ul id="checklist" class="checklist">
+        <li id="step-towel" class="pending">⬜ 손수건으로 코·입 가리기 <small>(M 또는 E)</small></li>
+        <li id="step-classroom" class="pending">⬜ 교실 문 열고 복도로 대피</li>
+        <li id="step-smoke" class="pending">⬜ 연기 구간 낮은 자세 통과 <small>(C 키)</small></li>
+        <li id="step-stairs" class="pending">⬜ 비상계단으로 1층 내려가기</li>
+        <li id="step-yard" class="pending">⬜ 운동장 대피 집결지 도착</li>
+      </ul>
+    </div>
+
+    <!-- Top Center: Alert Banner -->
+    <div id="alert-banner" class="alert-banner hidden">
+      <span id="alert-icon">⚠️</span>
+      <span id="alert-text">화재 경보! 신속히 대피하세요!</span>
+    </div>
+
+    <!-- Top Right: Timer, Oxygen/HP, Minimap, Audio -->
+    <div class="hud-right">
+      <div class="hud-panel stats-panel">
+        <div class="stat-row">
+          <span class="stat-label">⏱️ 경과 시간</span>
+          <span id="timer-value" class="stat-value">00:00.0</span>
+        </div>
+        <div class="stat-row">
+          <span class="stat-label">🫁 호흡/안전</span>
+          <div class="bar-wrap">
+            <div id="health-bar" class="bar-fill"></div>
+          </div>
+          <span id="health-value" class="stat-num">100%</span>
+        </div>
+        <div class="hud-actions">
+          <button id="btn-mute" class="icon-btn" title="경보음 켜기/끄기">🔊 경보음</button>
+          <button id="btn-guide" class="icon-btn" title="안내 화살표 켜기/끄기">🧭 안내</button>
+          <button id="btn-pause" class="icon-btn" title="일시정지 / 도움말">⏸️ 일시정지</button>
+        </div>
+      </div>
+
+      <div class="hud-panel minimap-panel">
+        <div class="minimap-header">
+          <span>🗺️ 평면도</span>
+          <span id="minimap-floor">2F</span>
+        </div>
+        <canvas id="minimap-canvas" width="180" height="140"></canvas>
+      </div>
+    </div>
+
+    <!-- Center Crosshair & Interaction Prompt -->
+    <div id="crosshair"></div>
+    <div id="interact-prompt" class="interact-prompt hidden">
+      <kbd>E</kbd> <span id="interact-text">상호작용</span>
+    </div>
+
+    <!-- Bottom Center: Posture & Action Controls -->
+    <div class="hud-bottom">
+      <div id="status-crouch" class="status-chip">
+        <span class="chip-icon">🧍</span>
+        <span class="chip-label">자세: 서 있음 <small>[C]</small></span>
+      </div>
+      <div id="status-mask" class="status-chip">
+        <span class="chip-icon">💨</span>
+        <span class="chip-label">코·입: 노출 <small>[M]</small></span>
+      </div>
+      <div id="status-score" class="status-chip active-blue">
+        <span class="chip-icon">🛡️</span>
+        <span class="chip-label">안전 점수: <strong id="live-score">100</strong>점</span>
+      </div>
+    </div>
+
+    <!-- On-screen Touch / Click Quick Action Buttons (useful on trackpad/touch) -->
+    <div class="quick-buttons">
+      <button id="btn-act-crouch" class="quick-btn">🙇 낮은 자세 (C)</button>
+      <button id="btn-act-mask" class="quick-btn">🧻 코·입 가리기 (M)</button>
+      <button id="btn-act-interact" class="quick-btn">🚪 상호작용 (E)</button>
+    </div>
+
+    <!-- Pointer lock hint -->
+    <div id="look-hint" class="look-hint">
+      화면을 클릭하면 마우스로 시점을 회전할 수 있습니다 (ESC: 커서 해제 · 드래그 회전도 가능)
+    </div>
+  </div>
+
+  <!-- Pause Modal -->
+  <div id="pause-screen" class="modal-backdrop hidden">
+    <div class="pause-card">
+      <h2>⏸️ 훈련 일시정지</h2>
+      <p>안전 수칙을 확인하고 훈련을 계속하거나 다시 시작할 수 있습니다.</p>
+      <div class="pause-controls">
+        <div><kbd>W A S D</kbd> / <kbd>방향키</kbd> : 이동</div>
+        <div><kbd>C</kbd> 또는 <kbd>Ctrl</kbd> : 낮은 자세 (연기 회피)</div>
+        <div><kbd>M</kbd> 또는 <kbd>Q</kbd> : 손수건으로 코·입 가리기</div>
+        <div><kbd>E</kbd> : 문 열기, 발신기 누르기, 젖은 손수건 챙기기</div>
+        <div><kbd>Shift</kbd> : 달리기 (계단에서는 주의!)</div>
+      </div>
+      <div class="modal-btn-row">
+        <button id="btn-resume" class="primary-btn">계속 훈련하기</button>
+        <button id="btn-restart-pause" class="secondary-btn">처음부터 다시</button>
+        <button id="btn-menu-pause" class="secondary-btn">모드 선택으로</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Evaluation / Result Screen -->
+  <div id="result-screen" class="modal-backdrop hidden">
+    <div class="result-card">
+      <div class="result-header">
+        <div id="result-grade" class="grade-badge">S</div>
+        <div>
+          <h2 id="result-title">안전하게 대피 완료!</h2>
+          <p id="result-subtitle">운동장 2학년 3반 집결지에 무사히 도착했습니다.</p>
+        </div>
+      </div>
+
+      <div class="result-metrics">
+        <div class="metric-box">
+          <span class="metric-label">최종 안전 점수</span>
+          <span id="res-score" class="metric-value">95점</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">대피 소요 시간</span>
+          <span id="res-time" class="metric-value">00:42.3</span>
+        </div>
+        <div class="metric-box">
+          <span class="metric-label">남은 호흡 안전도</span>
+          <span id="res-health" class="metric-value">92%</span>
+        </div>
+      </div>
+
+      <div class="eval-section">
+        <h3>📊 세부 안전 행동 평가</h3>
+        <ul id="eval-list" class="eval-list"></ul>
+      </div>
+
+      <div class="modal-btn-row">
+        <button id="btn-retry" class="primary-btn">다시 훈련하기 🔄</button>
+        <button id="btn-to-menu" class="secondary-btn">모드 선택으로</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
