@@ -764,3 +764,25 @@ kbd {
     justify-content: center;
   }
 }
+
+
+/* Online student leaderboard */
+.student-name-field { display:flex; flex-direction:column; gap:6px; margin:0 0 14px; }
+.student-name-field label { font-size:13px; font-weight:700; }
+.student-name-field label small { color:var(--text-muted); font-weight:500; }
+.student-name-field input { width:100%; padding:11px 12px; border-radius:10px; border:1px solid rgba(255,255,255,.22); background:rgba(2,6,23,.6); color:var(--text-main); font:inherit; user-select:text; }
+.student-name-field input:focus { outline:2px solid var(--accent-blue); outline-offset:1px; }
+.field-error { min-height:16px; color:#fca5a5; font-size:12px; }
+.leaderboard-panel { margin-top:16px; padding:14px 16px; border-radius:14px; border:1px solid rgba(96,165,250,.35); background:rgba(2,6,23,.42); }
+.leaderboard-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.leaderboard-heading h2 { margin:0; font-size:16px; }
+.leaderboard-status { color:#86efac; font-size:11px; white-space:nowrap; }
+.leaderboard-list { list-style:none; padding:0; margin:0; display:grid; gap:5px; max-height:190px; overflow-y:auto; }
+.leaderboard-row { display:grid; grid-template-columns:28px minmax(0,1fr) auto; align-items:center; gap:8px; padding:7px 9px; border-radius:8px; background:rgba(255,255,255,.055); font-size:12.5px; }
+.leaderboard-rank { font-weight:800; color:#fbbf24; text-align:center; }
+.leaderboard-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
+.leaderboard-result { color:#cbd5e1; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.leaderboard-empty { padding:12px 8px; color:var(--text-muted); text-align:center; font-size:12px; }
+.leaderboard-note { margin:8px 0 0; color:var(--text-muted); font-size:11px; }
+.score-submit-status { margin:12px 0 2px; color:#86efac; text-align:center; font-size:13px; }
+.result-rank { margin:2px 0 14px; color:#fbbf24; font-size:16px; font-weight:800; text-align:center; }
