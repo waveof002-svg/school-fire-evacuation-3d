@@ -4,6 +4,7 @@ import { buildSchoolWorld } from './world.js';
 import { createHazardEffects } from './effects.js';
 import { PlayerController } from './player.js';
 import { HudManager } from './hud.js';
+import { initializeLeaderboard, saveLeaderboardScore } from './leaderboard.js';
 
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
@@ -71,7 +72,14 @@ const resultScreen = document.getElementById('result-screen');
 const btnMute = document.getElementById('btn-mute');
 const btnGuide = document.getElementById('btn-guide');
 
+initializeLeaderboard();
+
 function startDrill() {
+  const nameInput = document.getElementById('student-name');
+  const studentName = (nameInput?.value || '').trim().slice(0, 16);
+  if (!studentName) { document.getElementById('student-name-error').textContent = '이름 또는 별명을 입력해 주세요.'; nameInput?.focus(); return; }
+  localStorage.setItem('school-fire-evacuation-student-name', studentName);
+  document.getElementById('student-name-error').textContent = '';
   startScreen.classList.add('hidden');
   pauseScreen.classList.add('hidden');
   resultScreen.classList.add('hidden');
@@ -122,6 +130,11 @@ function finishDrill(success, reason = '') {
 
   hudEl.classList.add('hidden');
   hud.showResult(player, success, reason);
+  const finalScore = success ? Math.round(player.score) : Math.min(40, Math.round(player.score * 0.4));
+  const grade = finalScore >= 90 ? 'S' : finalScore >= 75 ? 'A' : finalScore >= 55 ? 'B' : 'C';
+  document.getElementById('result-rank').textContent = '완주 기록을 확인하는 중…';
+  if (success) saveLeaderboardScore({ score: finalScore, durationMs: Math.round(player.stats.elapsed * 1000), grade, mode: selectedMode });
+  else document.getElementById('score-submit-status').textContent = '완주한 기록만 순위표에 저장됩니다.';
 }
 
 function returnToMenu() {
